@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /cards/{slug} {
+      // Public cards are viewable by anyone (public /card/:slug pages).
+      allow read: if true;
+
+      // Signed-in users may create a card they own.
+      allow create: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid;
+
+      // Only the owner may update/delete. Legacy cards saved before ownerUid
+      // existed can be claimed by the user whose email matches ownerEmail.
+      allow update: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid
+        && (
+          resource.data.get('ownerUid', null) == request.auth.uid
+          || (resource.data.get('ownerUid', null) == null
+              && resource.data.get('ownerEmail', '') == request.auth.token.email)
+        );
+
+      allow delete: if request.auth != null
+        && resource.data.get('ownerUid', null) == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,6 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function cardPath(slug) {
+      return /databases/$(database)/documents/cards/$(slug);
+    }
+
     match /cards/{slug} {
       // Public cards are viewable by anyone (public /card/:slug pages).
       allow read: if true;
@@ -21,6 +26,45 @@ service cloud.firestore {
 
       allow delete: if request.auth != null
         && resource.data.get('ownerUid', null) == request.auth.uid;
+    }
+
+    // View/click counters. Anyone may bump a counter by at most 1 per write;
+    // only the card owner can read or reset them.
+    match /stats/{slug} {
+      function isCardOwner() {
+        return request.auth != null
+          && exists(cardPath(slug))
+          && get(cardPath(slug)).data.get('ownerUid', null) == request.auth.uid;
+      }
+
+      function onlyCounters() {
+        return request.resource.data.keys().hasOnly(['views', 'clicks', 'linkClicks']);
+      }
+
+      function bumpedByAtMostOne(field, previous) {
+        let next = request.resource.data.get(field, 0);
+        return next is int && (next == previous || next == previous + 1);
+      }
+
+      function linkClicks(data) {
+        return data.get('linkClicks', {});
+      }
+
+      allow read: if isCardOwner();
+
+      allow create: if exists(cardPath(slug))
+        && onlyCounters()
+        && bumpedByAtMostOne('views', 0)
+        && bumpedByAtMostOne('clicks', 0)
+        && linkClicks(request.resource.data).size() <= 1;
+
+      allow update: if onlyCounters()
+        && bumpedByAtMostOne('views', resource.data.get('views', 0))
+        && bumpedByAtMostOne('clicks', resource.data.get('clicks', 0))
+        && linkClicks(request.resource.data).diff(linkClicks(resource.data)).affectedKeys().size() <= 1
+        && linkClicks(request.resource.data).size() <= 100;
+
+      allow delete: if isCardOwner();
     }
 
     match /{document=**} {

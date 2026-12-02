@@ -3,11 +3,16 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CardData } from '../types';
 import { downloadVcf } from '../utils/vcfGenerator';
+import { useToast } from './Toast';
 
 interface CardPreviewProps {
   data: CardData;
   isStandalone?: boolean;
+  /** Called when a visitor taps a link/button; used for click analytics. */
+  onLinkClick?: (linkId: string) => void;
 }
+
+const toHref = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
 
 const SocialIcon: React.FC<{ platform: string }> = ({ platform }) => {
   const key = platform.toLowerCase();
@@ -68,8 +73,12 @@ const SocialIcon: React.FC<{ platform: string }> = ({ platform }) => {
   }
 };
 
-export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = false }) => {
+export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = false, onLinkClick }) => {
   const navigate = useNavigate();
+  const toast = useToast();
+  const track = (linkId: string) => onLinkClick?.(linkId);
+  const customLinks = (data.customLinks ?? []).filter(link => link.title.trim() && link.url.trim());
+  const socialLinks = (data.socialLinks ?? []).filter(link => link.url.trim());
   const cardUrl =
     typeof window !== 'undefined' && data.slug
       ? `${window.location.origin}/card/${data.slug}`
@@ -86,7 +95,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
 
   const handleShare = async () => {
     if (!cardUrl) {
-      alert('Add a custom link first so your card can be shared.');
+      toast('Add a custom link first so your card can be shared.', 'info');
       return;
     }
 
@@ -104,7 +113,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
 
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
         await navigator.clipboard.writeText(cardUrl);
-        alert('Card link copied to clipboard.');
+        toast('Card link copied to clipboard.');
         return;
       }
 
@@ -115,7 +124,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
         return;
       }
 
-      alert('Unable to share right now. Please try again.');
+      toast('Unable to share right now. Please try again.', 'error');
     }
   };
 
@@ -152,7 +161,10 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
 
           <div className="mt-6 flex w-full flex-wrap justify-center gap-3 sm:mt-8">
             <button 
-              onClick={() => downloadVcf(data)}
+              onClick={() => {
+                track('save-contact');
+                downloadVcf(data);
+              }}
               className="flex min-w-[170px] flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg transition transform active:scale-95 hover:bg-indigo-700 sm:px-6"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -173,9 +185,28 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
               {data.bio || "Tap through from Instagram to explore my links, offers, and contact details."}
             </div>
 
+            {customLinks.length > 0 && (
+              <div className="space-y-3">
+                {customLinks.map(link => (
+                  <a
+                    key={link.id}
+                    href={toHref(link.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => track(link.id)}
+                    className="group relative flex w-full items-center justify-center rounded-2xl px-12 py-4 text-center text-sm font-bold text-white shadow-md transition active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-lg"
+                    style={{ background: `linear-gradient(135deg, ${data.themeColor} 0%, ${data.secondaryColor} 100%)` }}
+                  >
+                    <span className="line-clamp-2">{link.title}</span>
+                    <svg className="absolute right-4 opacity-70 transition group-hover:translate-x-0.5" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>
+                  </a>
+                ))}
+              </div>
+            )}
+
             <div className="space-y-3">
               {data.phone && (
-                <a href={`tel:${data.phone}`} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
+                <a href={`tel:${data.phone}`} onClick={() => track('phone')} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white text-indigo-600 transition group-hover:scale-110">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                   </div>
@@ -187,7 +218,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
               )}
 
               {data.email && (
-                <a href={`mailto:${data.email}`} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
+                <a href={`mailto:${data.email}`} onClick={() => track('email')} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white text-indigo-600 transition group-hover:scale-110">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
                   </div>
@@ -199,7 +230,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
               )}
 
               {data.website && (
-                <a href={data.website.startsWith('http') ? data.website : `https://${data.website}`} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
+                <a href={toHref(data.website)} target="_blank" rel="noopener noreferrer" onClick={() => track('website')} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white text-indigo-600 transition group-hover:scale-110">
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                   </div>
@@ -213,14 +244,16 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
 
             <div className="pt-6 sm:pt-8">
                <div className="flex flex-wrap justify-center gap-3 sm:gap-4">
-                 {data.socialLinks.map((link) => (
+                 {socialLinks.map((link) => (
                    <a 
                     key={link.id} 
-                    href={link.url.startsWith('http') ? link.url : `https://${link.url}`}
+                    href={toHref(link.url)}
                     target="_blank" 
                     rel="noopener noreferrer"
+                    onClick={() => track(link.id)}
                     className="group flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border border-gray-100 bg-gray-50 text-gray-600 shadow-sm transition hover:bg-indigo-600 hover:text-white sm:h-12 sm:w-12"
                     title={link.platform}
+                    aria-label={link.platform}
                    >
                       <span className="transition group-hover:scale-110">
                         <SocialIcon platform={link.platform} />

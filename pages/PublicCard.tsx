@@ -5,12 +5,16 @@ import { CardData } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../services/firebase';
 import { doc, getDoc } from 'firebase/firestore';
+import { normalizeCard } from '../constants';
+import { recordClick, recordView } from '../services/stats';
+
+type StoredCard = CardData & { ownerUid?: string };
 
 const PublicCard: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-  const [cardData, setCardData] = useState<CardData | null>(null);
+  const [cardData, setCardData] = useState<StoredCard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +27,8 @@ const PublicCard: React.FC = () => {
         const docSnap = await getDoc(docRef);
 
         if (docSnap.exists()) {
-          setCardData(docSnap.data() as CardData);
+          const raw = docSnap.data() as Partial<StoredCard>;
+          setCardData({ ...normalizeCard(raw), ownerUid: raw.ownerUid });
         } else {
           setError("Card not found");
         }
@@ -37,6 +42,33 @@ const PublicCard: React.FC = () => {
 
     fetchCard();
   }, [slug]);
+
+  // Owners previewing their own card shouldn't inflate their stats.
+  const isOwner = !!user && !!cardData?.ownerUid && user.uid === cardData.ownerUid;
+  const shouldTrack = !!slug && !!cardData && !authLoading && !isOwner;
+
+  useEffect(() => {
+    if (shouldTrack && slug) {
+      void recordView(slug);
+    }
+  }, [shouldTrack, slug]);
+
+  useEffect(() => {
+    if (!cardData) return;
+    const previousTitle = document.title;
+    document.title = cardData.name
+      ? `${cardData.name}${cardData.title ? ` · ${cardData.title}` : ''} | TheCard`
+      : 'TheCard';
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [cardData]);
+
+  const handleLinkClick = (linkId: string) => {
+    if (shouldTrack && slug) {
+      void recordClick(slug, linkId);
+    }
+  };
 
   if (loading) {
     return (
@@ -84,7 +116,7 @@ const PublicCard: React.FC = () => {
         </div>
       </div>
       <div className="w-full max-w-md bg-white min-h-screen md:min-h-[auto] md:rounded-[3rem] shadow-2xl overflow-hidden relative border border-gray-100">
-        <CardPreview data={cardData} isStandalone={true} />
+        <CardPreview data={cardData} isStandalone={true} onLinkClick={handleLinkClick} />
       </div>
       <div className="w-full max-w-md px-4 py-4 text-center md:absolute md:bottom-12 md:left-1/2 md:-translate-x-1/2">
         <a href="/" className="inline-block rounded-full border border-gray-100 bg-white/80 px-4 py-1 text-[10px] font-bold text-gray-400 shadow-sm backdrop-blur-sm transition hover:text-indigo-600">

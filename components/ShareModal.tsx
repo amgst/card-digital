@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { useToast } from './Toast';
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -12,6 +13,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, slug })
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const fullUrl = `${origin}/card/${slug}`;
   const [qrCodeSrc, setQrCodeSrc] = useState('');
+  const toast = useToast();
 
   useEffect(() => {
     let active = true;
@@ -24,7 +26,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, slug })
     }
 
     QRCode.toDataURL(fullUrl, {
-      width: 256,
+      width: 1024,
       margin: 1,
       color: {
         dark: '#4F46E5',
@@ -86,9 +88,13 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, slug })
 
           <div className="space-y-3">
             <button 
-              onClick={() => {
-                navigator.clipboard.writeText(fullUrl);
-                alert("Link copied to clipboard!");
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(fullUrl);
+                  toast('Link copied — paste it in your Instagram bio.');
+                } catch {
+                  toast('Could not copy. Select the link above and copy it manually.', 'error');
+                }
               }}
               className="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold hover:bg-indigo-700 transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-100"
             >
@@ -105,6 +111,15 @@ export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, slug })
             >
               Share via WhatsApp
             </button>
+            {qrCodeSrc && (
+              <a
+                href={qrCodeSrc}
+                download={`${slug}-qr-code.png`}
+                className="block w-full rounded-2xl py-3 text-sm font-bold text-gray-500 transition hover:text-indigo-600"
+              >
+                Download QR code (for print & stories)
+              </a>
+            )}
           </div>
         </div>
       </div>

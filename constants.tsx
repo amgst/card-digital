@@ -1,7 +1,7 @@
 
-import { Theme } from './types';
+import { CardData, Theme } from './types';
 
-export const DEFAULT_CARD_DATA = {
+export const DEFAULT_CARD_DATA: CardData = {
   name: "Jane Doe",
   title: "Senior Brand Architect",
   company: "Creative Pulse Studios",
@@ -19,8 +19,22 @@ export const DEFAULT_CARD_DATA = {
     { id: '2', platform: 'Twitter', url: 'https://twitter.com' },
     { id: '3', platform: 'Instagram', url: 'https://instagram.com' }
   ],
+  customLinks: [
+    { id: 'c1', title: 'Shop my latest collection', url: 'https://example.com/shop' },
+    { id: 'c2', title: 'Book a free 15-min call', url: 'https://calendly.com' }
+  ],
   slug: "jane-doe"
 };
+
+/** Fill in fields that older saved cards may be missing. */
+export const normalizeCard = (data: Partial<CardData>): CardData => ({
+  ...DEFAULT_CARD_DATA,
+  ...data,
+  socialLinks: Array.isArray(data.socialLinks) ? data.socialLinks : [],
+  customLinks: Array.isArray(data.customLinks) ? data.customLinks : [],
+});
+
+export const RESERVED_SLUGS = ['api', 'login', 'card', 'admin', 'about', 'help', 'support', 'settings', 'dashboard'];
 
 export const THEMES: Theme[] = [
   { id: 'midnight', name: 'Midnight Blue', primary: '#1E40AF', secondary: '#1e1b4b', bg: '#f8fafc' },

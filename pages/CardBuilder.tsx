@@ -1,14 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, doc, getDocs, limit, query, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { Navbar, Footer } from '../components/Layout';
 import { CardPreview } from '../components/CardPreview';
 import { ShareModal } from '../components/ShareModal';
 import { useAuth } from '../contexts/AuthContext';
-import { CardData, SocialLink } from '../types';
-import { DEFAULT_CARD_DATA, SOCIAL_PLATFORMS, THEMES } from '../constants';
+import { CardData, CardStats, CustomLink, SocialLink } from '../types';
+import { DEFAULT_CARD_DATA, normalizeCard, RESERVED_SLUGS, SOCIAL_PLATFORMS, THEMES } from '../constants';
 import { generateBio } from '../services/geminiService';
 import { db } from '../services/firebase';
+import { fetchStats } from '../services/stats';
+import { useToast } from '../components/Toast';
+
+type SlugStatus = 'idle' | 'checking' | 'available' | 'yours' | 'taken' | 'invalid';
+
+const MAX_CUSTOM_LINKS = 20;
+const newId = () => Math.random().toString(36).slice(2, 11);
+
+const SLUG_HINTS: Record<SlugStatus, { text: string; className: string }> = {
+  idle: { text: 'Choose the link you want to place in your Instagram bio.', className: 'text-gray-400' },
+  checking: { text: 'Checking availability…', className: 'text-gray-400' },
+  available: { text: '✓ This link is available', className: 'text-green-600' },
+  yours: { text: '✓ This is your link', className: 'text-green-600' },
+  taken: { text: '✕ This link is already taken — try another', className: 'text-red-500' },
+  invalid: { text: 'Use at least 3 letters or numbers (no leading/trailing dash, not a reserved word).', className: 'text-amber-600' },
+};
 
 const CardBuilder: React.FC = () => {
   const hasGeminiKey = !!process.env.GEMINI_API_KEY;
@@ -17,12 +33,17 @@ const CardBuilder: React.FC = () => {
   const baseHost = typeof window !== 'undefined' ? window.location.host : 'your-domain.com';
   const [cardData, setCardData] = useState<CardData>(DEFAULT_CARD_DATA);
   const [isGeneratingBio, setIsGeneratingBio] = useState(false);
-  const [activeTab, setActiveTab] = useState<'content' | 'design' | 'social'>('content');
+  const [activeTab, setActiveTab] = useState<'content' | 'links' | 'design' | 'social'>('content');
   const [showShareModal, setShowShareModal] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [viewMode, setViewMode] = useState<'builder' | 'public'>('builder');
   const [isLoadingOwnedCard, setIsLoadingOwnedCard] = useState(false);
   const [hasLoadedOwnedCard, setHasLoadedOwnedCard] = useState(false);
+  const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
+  const [slugStatus, setSlugStatus] = useState<SlugStatus>('idle');
+  const [stats, setStats] = useState<CardStats | null>(null);
+  const [isLoadingStats, setIsLoadingStats] = useState(false);
+  const toast = useToast();
 
   const updateField = (field: keyof CardData, value: any) => {
     if (field === 'slug') {
@@ -40,6 +61,8 @@ const CardBuilder: React.FC = () => {
       if (!user) {
         setHasLoadedOwnedCard(false);
         setIsLoadingOwnedCard(false);
+        setPublishedSlug(null);
+        setStats(null);
         setCardData(DEFAULT_CARD_DATA);
         return;
       }
@@ -48,29 +71,31 @@ const CardBuilder: React.FC = () => {
 
       try {
         const cardsRef = collection(db, 'cards');
-        const ownerUidQuery = query(cardsRef, where('ownerUid', '==', user.uid), limit(1));
-        let snapshot = await getDocs(ownerUidQuery);
+        let snapshot = await getDocs(query(cardsRef, where('ownerUid', '==', user.uid)));
 
         if (snapshot.empty && user.email) {
-          const ownerEmailQuery = query(cardsRef, where('ownerEmail', '==', user.email), limit(1));
-          snapshot = await getDocs(ownerEmailQuery);
+          snapshot = await getDocs(query(cardsRef, where('ownerEmail', '==', user.email)));
         }
 
         if (!snapshot.empty) {
-          const nextCard = snapshot.docs[0].data() as Partial<CardData>;
-          setCardData({
-            ...DEFAULT_CARD_DATA,
-            ...nextCard,
-            socialLinks: Array.isArray(nextCard.socialLinks) ? nextCard.socialLinks : DEFAULT_CARD_DATA.socialLinks,
-          });
+          // If several exist (older renames), use the most recently updated one.
+          const latest = [...snapshot.docs].sort((a, b) =>
+            String(b.data().updatedAt ?? '').localeCompare(String(a.data().updatedAt ?? ''))
+          )[0];
+          const { ownerUid: _uid, ownerEmail: _email, updatedAt: _updated, ...nextCard } = latest.data();
+          setCardData(normalizeCard({ ...(nextCard as Partial<CardData>), slug: latest.id }));
+          setPublishedSlug(latest.id);
         } else {
+          setPublishedSlug(null);
           setCardData({
             ...DEFAULT_CARD_DATA,
             email: user.email ?? DEFAULT_CARD_DATA.email,
+            slug: (user.email?.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '-'),
           });
         }
       } catch (error) {
         console.error('Error loading owned card:', error);
+        toast('Could not load your saved card. Check your connection and refresh.', 'error');
       } finally {
         setIsLoadingOwnedCard(false);
         setHasLoadedOwnedCard(true);
@@ -81,6 +106,68 @@ const CardBuilder: React.FC = () => {
       void loadOwnedCard();
     }
   }, [hasLoadedOwnedCard, loading, user]);
+
+  const loadStats = async (slug: string) => {
+    setIsLoadingStats(true);
+    try {
+      setStats(await fetchStats(slug));
+    } catch (error) {
+      console.error('Error loading stats:', error);
+      setStats(null);
+    } finally {
+      setIsLoadingStats(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user && publishedSlug) {
+      void loadStats(publishedSlug);
+    } else {
+      setStats(null);
+    }
+  }, [user, publishedSlug]);
+
+  // Live check whether the chosen link is free.
+  useEffect(() => {
+    const slug = cardData.slug;
+    if (!slug) {
+      setSlugStatus('idle');
+      return;
+    }
+    if (slug.length < 3 || /^-|-$/.test(slug) || RESERVED_SLUGS.includes(slug)) {
+      setSlugStatus('invalid');
+      return;
+    }
+    if (slug === publishedSlug) {
+      setSlugStatus('yours');
+      return;
+    }
+
+    setSlugStatus('checking');
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const snap = await getDoc(doc(db, 'cards', slug));
+        if (!active) return;
+        if (!snap.exists()) {
+          setSlugStatus('available');
+          return;
+        }
+        const owner = snap.data();
+        const isMine =
+          !!user &&
+          (owner.ownerUid === user.uid || (!owner.ownerUid && !!user.email && owner.ownerEmail === user.email));
+        setSlugStatus(isMine ? 'yours' : 'taken');
+      } catch {
+        if (active) setSlugStatus('idle');
+      }
+    }, 400);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [cardData.slug, publishedSlug, user]);
 
   const handleAiBio = async () => {
     if (!hasGeminiKey) {
@@ -98,9 +185,37 @@ const CardBuilder: React.FC = () => {
     setIsGeneratingBio(false);
   };
 
+  const addCustomLink = () => {
+    if (cardData.customLinks.length >= MAX_CUSTOM_LINKS) {
+      toast(`You can add up to ${MAX_CUSTOM_LINKS} buttons.`, 'info');
+      return;
+    }
+    const link: CustomLink = { id: newId(), title: '', url: '' };
+    updateField('customLinks', [...cardData.customLinks, link]);
+  };
+
+  const updateCustomLink = (id: string, field: 'title' | 'url', value: string) => {
+    updateField(
+      'customLinks',
+      cardData.customLinks.map(link => (link.id === id ? { ...link, [field]: value } : link))
+    );
+  };
+
+  const removeCustomLink = (id: string) => {
+    updateField('customLinks', cardData.customLinks.filter(link => link.id !== id));
+  };
+
+  const moveCustomLink = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= cardData.customLinks.length) return;
+    const next = [...cardData.customLinks];
+    [next[index], next[target]] = [next[target], next[index]];
+    updateField('customLinks', next);
+  };
+
   const addSocialLink = () => {
     const newLink: SocialLink = {
-      id: Math.random().toString(36).substr(2, 9),
+      id: newId(),
       platform: SOCIAL_PLATFORMS[0],
       url: '',
     };
@@ -124,34 +239,95 @@ const CardBuilder: React.FC = () => {
       return;
     }
 
-    if (!cardData.slug) {
-      alert('Please enter a custom link (slug) first!');
+    const slug = cardData.slug;
+    if (!slug) {
+      setActiveTab('content');
+      toast('Choose your custom link first.', 'info');
+      return;
+    }
+    if (slugStatus === 'invalid') {
+      setActiveTab('content');
+      toast(SLUG_HINTS.invalid.text, 'error');
+      return;
+    }
+    if (slugStatus === 'taken') {
+      setActiveTab('content');
+      toast(`"${slug}" is already taken. Please choose another link.`, 'error');
+      return;
+    }
+    const incompleteLink = cardData.customLinks.find(link => !link.title.trim() || !link.url.trim());
+    if (incompleteLink) {
+      setActiveTab('links');
+      toast('Each button needs both a label and a URL.', 'error');
       return;
     }
 
     setIsSaving(true);
     try {
-      await setDoc(doc(db, 'cards', cardData.slug), {
+      await setDoc(doc(db, 'cards', slug), {
         ...cardData,
         ownerUid: user.uid,
         ownerEmail: user.email ?? '',
         updatedAt: new Date().toISOString(),
       });
+
+      // Link was renamed: free up the old one so it doesn't linger.
+      if (publishedSlug && publishedSlug !== slug) {
+        try {
+          await deleteDoc(doc(db, 'stats', publishedSlug));
+          await deleteDoc(doc(db, 'cards', publishedSlug));
+        } catch (cleanupError) {
+          console.warn('Could not remove old link', cleanupError);
+        }
+      }
+
+      setPublishedSlug(slug);
+      setSlugStatus('yours');
+      void loadStats(slug);
       setShowShareModal(true);
     } catch (error) {
       console.error('Error saving card: ', error);
-      alert('Failed to publish card. Please try again.');
+      const code = (error as { code?: string })?.code;
+      toast(
+        code === 'permission-denied'
+          ? 'This link belongs to someone else, or your session expired. Try another link or log in again.'
+          : 'Failed to publish card. Please try again.',
+        'error'
+      );
     } finally {
       setIsSaving(false);
     }
   };
 
+  const labelForLink = (linkId: string) => {
+    const fixed: Record<string, string> = {
+      'save-contact': 'Save Contact',
+      phone: 'Phone',
+      email: 'Email',
+      website: 'Website',
+    };
+    if (fixed[linkId]) return fixed[linkId];
+    const custom = cardData.customLinks.find(link => link.id === linkId);
+    if (custom) return custom.title || 'Untitled button';
+    const social = cardData.socialLinks.find(link => link.id === linkId);
+    if (social) return social.platform;
+    return 'Removed link';
+  };
+
+  const topLinks = stats
+    ? (Object.entries(stats.linkClicks) as [string, number][])
+        .filter(([, count]) => count > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+    : [];
+  const clickRate = stats && stats.views > 0 ? Math.round((stats.clicks / stats.views) * 100) : 0;
+
   const handleViewPublic = () => {
-    if (!cardData.slug) {
-      alert('Please enter a custom link (slug) first, then publish your card.');
+    if (!publishedSlug) {
+      toast('Publish your card first, then you can open the public page.', 'info');
       return;
     }
-    navigate(`/card/${cardData.slug}`);
+    navigate(`/card/${publishedSlug}`);
   };
 
   if (viewMode === 'public') {
@@ -213,25 +389,82 @@ const CardBuilder: React.FC = () => {
         <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14 lg:px-8 lg:py-16">
           <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-16">
             <div className="order-2 w-full space-y-8 lg:order-1 lg:w-7/12">
+              {user && publishedSlug && (
+                <div className="rounded-[2rem] border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Your Card Stats</p>
+                      <p className="text-xs text-gray-400">All time · {baseHost}/card/{publishedSlug}</p>
+                    </div>
+                    <button
+                      onClick={() => loadStats(publishedSlug)}
+                      disabled={isLoadingStats}
+                      className="rounded-full border border-gray-200 px-3 py-1.5 text-xs font-bold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      {isLoadingStats ? 'Loading…' : 'Refresh'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    {[
+                      { label: 'Views', value: stats?.views ?? 0 },
+                      { label: 'Clicks', value: stats?.clicks ?? 0 },
+                      { label: 'Click rate', value: `${clickRate}%` },
+                    ].map(item => (
+                      <div key={item.label} className="rounded-2xl bg-gray-50 p-3 text-center sm:p-4">
+                        <p className="text-2xl font-black text-gray-900 font-outfit tabular-nums sm:text-3xl">{item.value}</p>
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{item.label}</p>
+                      </div>
+                    ))}
+                  </div>
+                  {topLinks.length > 0 ? (
+                    <div className="mt-4 space-y-2">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Top Links</p>
+                      {topLinks.map(([linkId, count]) => (
+                        <div key={linkId} className="flex items-center gap-3 text-sm">
+                          <span className="min-w-0 flex-1 truncate font-semibold text-gray-700">{labelForLink(linkId)}</span>
+                          <div className="h-2 w-24 overflow-hidden rounded-full bg-gray-100 sm:w-40">
+                            <div
+                              className="h-full rounded-full bg-indigo-500"
+                              style={{ width: `${Math.max(6, (count / topLinks[0][1]) * 100)}%` }}
+                            />
+                          </div>
+                          <span className="w-8 text-right font-bold tabular-nums text-gray-900">{count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-xs text-gray-400">
+                      Put your link in your Instagram bio. Clicks on your buttons will show up here. Your own visits aren't counted.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="overflow-hidden rounded-[2rem] border border-gray-200 bg-white shadow-xl sm:rounded-[2.5rem]">
-                <div className="grid grid-cols-3 gap-1 border-b border-gray-100 bg-gray-50/50 p-2">
+                <div className="grid grid-cols-4 gap-1 border-b border-gray-100 bg-gray-50/50 p-2">
                   <button
                     onClick={() => setActiveTab('content')}
-                    className={`rounded-xl px-2 py-3 text-[11px] font-bold transition sm:rounded-2xl sm:px-3 sm:py-4 sm:text-sm ${activeTab === 'content' ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-500 hover:bg-gray-100'}`}
+                    className={`rounded-xl px-1 py-3 text-[11px] font-bold transition sm:rounded-2xl sm:px-3 sm:py-4 sm:text-sm ${activeTab === 'content' ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-500 hover:bg-gray-100'}`}
                   >
-                    1. Identity
+                    1. Profile
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('links')}
+                    className={`rounded-xl px-1 py-3 text-[11px] font-bold transition sm:rounded-2xl sm:px-3 sm:py-4 sm:text-sm ${activeTab === 'links' ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-500 hover:bg-gray-100'}`}
+                  >
+                    2. Links
                   </button>
                   <button
                     onClick={() => setActiveTab('social')}
-                    className={`rounded-xl px-2 py-3 text-[11px] font-bold transition sm:rounded-2xl sm:px-3 sm:py-4 sm:text-sm ${activeTab === 'social' ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-500 hover:bg-gray-100'}`}
+                    className={`rounded-xl px-1 py-3 text-[11px] font-bold transition sm:rounded-2xl sm:px-3 sm:py-4 sm:text-sm ${activeTab === 'social' ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-500 hover:bg-gray-100'}`}
                   >
-                    2. Socials
+                    3. Socials
                   </button>
                   <button
                     onClick={() => setActiveTab('design')}
-                    className={`rounded-xl px-2 py-3 text-[11px] font-bold transition sm:rounded-2xl sm:px-3 sm:py-4 sm:text-sm ${activeTab === 'design' ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-500 hover:bg-gray-100'}`}
+                    className={`rounded-xl px-1 py-3 text-[11px] font-bold transition sm:rounded-2xl sm:px-3 sm:py-4 sm:text-sm ${activeTab === 'design' ? 'bg-indigo-600 text-white shadow-lg' : 'text-gray-500 hover:bg-gray-100'}`}
                   >
-                    3. Theme
+                    4. Theme
                   </button>
                 </div>
 
@@ -248,11 +481,14 @@ const CardBuilder: React.FC = () => {
                             type="text"
                             value={cardData.slug}
                             onChange={e => updateField('slug', e.target.value)}
-                            className="flex-1 rounded-b-2xl border border-gray-200 bg-white p-4 font-bold text-indigo-600 outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500 sm:rounded-b-none sm:rounded-r-2xl"
+                            aria-label="Custom link"
+                            className={`flex-1 rounded-b-2xl border bg-white p-4 font-bold text-indigo-600 ${slugStatus === 'taken' || slugStatus === 'invalid' ? 'border-red-300' : 'border-gray-200'} outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500 sm:rounded-b-none sm:rounded-r-2xl`}
                             placeholder="your-name"
                           />
                         </div>
-                        <p className="px-1 text-[10px] font-medium italic text-gray-400">Choose the link you want to place in your Instagram bio.</p>
+                        <p aria-live="polite" className={`px-1 text-xs font-semibold ${SLUG_HINTS[slugStatus].className}`}>
+                          {SLUG_HINTS[slugStatus].text}
+                        </p>
                       </div>
 
                       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -363,6 +599,83 @@ const CardBuilder: React.FC = () => {
                           placeholder="Tell your story..."
                         />
                       </div>
+                    </div>
+                  )}
+
+                  {activeTab === 'links' && (
+                    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                          <h3 className="text-xl font-bold text-gray-900 font-outfit sm:text-2xl">Link Buttons</h3>
+                          <p className="mt-1 text-sm text-gray-500">
+                            Big buttons at the top of your card, like your shop, booking page or latest video.
+                          </p>
+                        </div>
+                        <button
+                          onClick={addCustomLink}
+                          className="flex-shrink-0 rounded-2xl bg-indigo-50 px-5 py-3 text-sm font-bold text-indigo-600 shadow-sm transition hover:bg-indigo-100"
+                        >
+                          + Add Button
+                        </button>
+                      </div>
+
+                      <div className="grid gap-4">
+                        {cardData.customLinks.map((link, index) => (
+                          <div key={link.id} className="flex gap-3 rounded-[1.5rem] border border-gray-100 bg-gray-50 p-4 transition hover:bg-white hover:shadow-lg sm:p-5">
+                            <div className="flex flex-col justify-center gap-1">
+                              <button
+                                onClick={() => moveCustomLink(index, -1)}
+                                disabled={index === 0}
+                                aria-label="Move up"
+                                className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6" /></svg>
+                              </button>
+                              <button
+                                onClick={() => moveCustomLink(index, 1)}
+                                disabled={index === cardData.customLinks.length - 1}
+                                aria-label="Move down"
+                                className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                              </button>
+                            </div>
+                            <div className="flex min-w-0 flex-1 flex-col gap-2">
+                              <input
+                                type="text"
+                                value={link.title}
+                                maxLength={60}
+                                onChange={e => updateCustomLink(link.id, 'title', e.target.value)}
+                                className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+                                placeholder="Button label, e.g. Shop my store"
+                                aria-label="Button label"
+                              />
+                              <input
+                                type="url"
+                                inputMode="url"
+                                value={link.url}
+                                onChange={e => updateCustomLink(link.id, 'url', e.target.value.trim())}
+                                className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
+                                placeholder="https://..."
+                                aria-label="Button URL"
+                              />
+                            </div>
+                            <button
+                              onClick={() => removeCustomLink(link.id)}
+                              aria-label="Remove button"
+                              className="self-center p-2 text-gray-300 transition hover:text-red-500"
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /></svg>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      {cardData.customLinks.length === 0 && (
+                        <div className="rounded-[2.5rem] border-2 border-dashed border-gray-100 bg-gray-50/30 px-6 py-16 text-center">
+                          <p className="font-medium text-gray-400">No buttons yet. Add the places you want Instagram visitors to go.</p>
+                        </div>
+                      )}
                     </div>
                   )}
 

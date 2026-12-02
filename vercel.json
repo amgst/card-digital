@@ -1,7 +1,16 @@
 {
+  "functions": {
+    "api/card.ts": {
+      "includeFiles": "dist/index.html"
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/card/:slug",
+      "destination": "/api/card?slug=:slug"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

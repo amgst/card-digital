@@ -5,6 +5,18 @@ export interface SocialLink {
   id: string;
 }
 
+export interface CustomLink {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface CardStats {
+  views: number;
+  clicks: number;
+  linkClicks: Record<string, number>;
+}
+
 export interface CardData {
   name: string;
   title: string;
@@ -19,6 +31,7 @@ export interface CardData {
   profileImage: string;
   bannerImage: string;
   socialLinks: SocialLink[];
+  customLinks: CustomLink[];
   slug: string; // The custom URL identifier
 }
 

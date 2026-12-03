@@ -38,6 +38,7 @@ const CardBuilder: React.FC = () => {
   const [showShareModal, setShowShareModal] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [viewMode, setViewMode] = useState<'builder' | 'public'>('builder');
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
   const [isLoadingOwnedCard, setIsLoadingOwnedCard] = useState(false);
   const [hasLoadedOwnedCard, setHasLoadedOwnedCard] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
@@ -352,44 +353,46 @@ const CardBuilder: React.FC = () => {
       <Navbar />
 
       <main className="flex-grow">
-        <section className="border-b border-gray-100 bg-gradient-to-b from-indigo-50/50 to-transparent py-12 md:py-24">
-          <div className="mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-            <h1 className="mb-4 text-3xl font-bold tracking-tight text-gray-900 font-outfit sm:text-5xl md:mb-6 md:text-7xl">
-              Your Instagram <br className="hidden sm:block" />
-              <span className="text-indigo-600">Link in Bio Card</span>
-            </h1>
-            <p className="mx-auto mb-8 max-w-2xl text-base text-gray-600 sm:text-lg md:mb-10 md:text-xl">
-              Create a custom link at <span className="font-bold text-indigo-600">{baseHost}/card/</span> and
-              turn your Instagram profile traffic into calls, clicks, and saved contacts.
-            </p>
-            <div className="flex flex-col justify-center gap-3 sm:flex-row sm:gap-4">
+        <section className="border-b border-gray-100 bg-gradient-to-b from-indigo-50/60 to-transparent py-5 md:py-7">
+          <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-gray-900 font-outfit sm:text-3xl md:text-4xl">
+                {user ? 'Edit your ' : 'Your Instagram '}
+                <span className="text-indigo-600">{user ? 'Instagram card' : 'Link in Bio Card'}</span>
+              </h1>
+              <p className="mt-1 text-sm text-gray-600 sm:text-base">
+                {!loading && user && isLoadingOwnedCard ? (
+                  'Loading your saved card details…'
+                ) : (
+                  <>
+                    One link at <span className="font-bold text-indigo-600">{baseHost}/card/</span> for calls, clicks and saved contacts.
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="grid flex-shrink-0 grid-cols-2 gap-2 sm:flex sm:gap-3">
               {!loading && !user && (
                 <button
                   onClick={() => navigate('/login')}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3.5 font-bold text-white shadow-sm transition hover:bg-indigo-700 sm:w-auto sm:px-10 sm:py-4"
+                  className="flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 sm:px-6"
                 >
-                  Login to Save Card
+                  Login to Save
                 </button>
               )}
               <button
                 onClick={handleViewPublic}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-indigo-600 bg-white px-6 py-3.5 font-bold text-indigo-600 shadow-sm transition hover:bg-indigo-50 sm:w-auto sm:px-10 sm:py-4"
+                className={`flex items-center justify-center gap-2 rounded-xl border-2 border-indigo-600 bg-white px-4 py-2 text-sm font-bold text-indigo-600 transition hover:bg-indigo-50 sm:px-6 ${!loading && !user ? '' : 'col-span-2'}`}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
-                View My Public Card
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                View Public Card
               </button>
             </div>
-            {!loading && user && isLoadingOwnedCard && (
-              <p className="mt-4 text-sm font-medium text-gray-400">
-                Loading your saved card details...
-              </p>
-            )}
           </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14 lg:px-8 lg:py-16">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-16">
-            <div className="order-2 w-full space-y-8 lg:order-1 lg:w-7/12">
+        <section className="mx-auto max-w-7xl px-4 py-5 sm:px-6 md:py-8 lg:px-8">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-12">
+            <div className="order-2 w-full space-y-5 lg:order-1 lg:w-7/12">
               {user && publishedSlug && (
                 <div className="rounded-[2rem] border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
                   <div className="mb-4 flex items-center justify-between gap-3">
@@ -469,9 +472,9 @@ const CardBuilder: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="p-4 sm:p-6 md:p-8">
+                <div className="p-4 sm:p-6">
                   {activeTab === 'content' && (
-                    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300 sm:space-y-8">
+                    <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
                       <div className="space-y-3">
                         <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">Instagram Bio Link</label>
                         <div className="flex flex-col items-stretch shadow-sm sm:flex-row">
@@ -492,14 +495,14 @@ const CardBuilder: React.FC = () => {
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div className="space-y-2">
                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">Full Name</label>
                           <input
                             type="text"
                             value={cardData.name}
                             onChange={e => updateField('name', e.target.value)}
-                            className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
                             placeholder="e.g. John Smith"
                           />
                         </div>
@@ -509,7 +512,7 @@ const CardBuilder: React.FC = () => {
                             type="text"
                             value={cardData.title}
                             onChange={e => updateField('title', e.target.value)}
-                            className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
                             placeholder="e.g. Design Lead"
                           />
                         </div>
@@ -519,7 +522,7 @@ const CardBuilder: React.FC = () => {
                             type="text"
                             value={cardData.company}
                             onChange={e => updateField('company', e.target.value)}
-                            className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
                             placeholder="e.g. Tech Corp"
                           />
                         </div>
@@ -529,7 +532,7 @@ const CardBuilder: React.FC = () => {
                             type="text"
                             value={cardData.location}
                             onChange={e => updateField('location', e.target.value)}
-                            className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
                             placeholder="e.g. New York, NY"
                           />
                         </div>
@@ -542,14 +545,14 @@ const CardBuilder: React.FC = () => {
                             Add the details people can tap from your digital card.
                           </p>
                         </div>
-                        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                           <div className="space-y-2">
                             <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">Phone Number</label>
                             <input
                               type="tel"
                               value={cardData.phone}
                               onChange={e => updateField('phone', e.target.value)}
-                              className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
                               placeholder="e.g. +1 555 123 4567"
                             />
                           </div>
@@ -559,7 +562,7 @@ const CardBuilder: React.FC = () => {
                               type="email"
                               value={cardData.email}
                               onChange={e => updateField('email', e.target.value)}
-                              className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
                               placeholder="e.g. hello@yourbrand.com"
                             />
                           </div>
@@ -569,7 +572,7 @@ const CardBuilder: React.FC = () => {
                               type="text"
                               value={cardData.website}
                               onChange={e => updateField('website', e.target.value)}
-                              className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
                               placeholder="e.g. www.yourbrand.com"
                             />
                           </div>
@@ -596,7 +599,7 @@ const CardBuilder: React.FC = () => {
                           rows={3}
                           value={cardData.bio}
                           onChange={e => updateField('bio', e.target.value)}
-                          className="w-full resize-none rounded-2xl border border-gray-200 bg-gray-50 p-4 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+                          className="w-full resize-none rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 font-medium outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
                           placeholder="Tell your story..."
                         />
                       </div>
@@ -824,7 +827,7 @@ const CardBuilder: React.FC = () => {
                   )}
                 </div>
 
-                <div className="flex flex-col items-stretch justify-between gap-4 border-t border-gray-100 bg-gray-50 p-4 sm:gap-6 sm:p-6 md:flex-row md:items-center md:p-8">
+                <div className="flex flex-col items-stretch justify-between gap-3 border-t border-gray-100 bg-gray-50 p-4 sm:p-5 md:flex-row md:items-center">
                   <div className="flex items-center gap-2 text-sm font-bold tracking-tight text-gray-400">
                     <div className="h-2.5 w-2.5 rounded-full bg-green-500 shadow-sm shadow-green-200" />
                     {user ? `SIGNED IN AS ${user.email ?? 'ACCOUNT OWNER'}` : 'LOGIN REQUIRED TO PUBLISH'}
@@ -832,7 +835,7 @@ const CardBuilder: React.FC = () => {
                   <button
                     onClick={handlePublish}
                     disabled={isSaving}
-                    className="flex w-full items-center justify-center gap-3 rounded-3xl bg-indigo-600 px-8 py-4 text-base font-black text-white shadow-2xl shadow-indigo-100 transition active:scale-95 hover:bg-indigo-700 disabled:opacity-50 md:w-auto md:px-12 md:py-5 md:text-lg"
+                    className="flex w-full items-center justify-center gap-3 rounded-2xl bg-indigo-600 px-8 py-3.5 text-base font-black text-white shadow-xl shadow-indigo-100 transition active:scale-95 hover:bg-indigo-700 disabled:opacity-50 md:w-auto md:px-10"
                   >
                     {isSaving ? (
                       <svg className="h-5 w-5 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -848,13 +851,30 @@ const CardBuilder: React.FC = () => {
               </div>
             </div>
 
-            <div className="order-1 w-full lg:order-2 lg:w-5/12 lg:sticky lg:top-24">
-              <div className="flex flex-col items-center rounded-[2rem] border border-gray-100 bg-gradient-to-b from-indigo-50/70 to-white p-4 sm:p-6 lg:border-0 lg:bg-transparent lg:p-0">
-                <div className="mb-4 rounded-full bg-indigo-600 px-6 py-2 text-[10px] font-black uppercase tracking-[0.3em] text-white shadow-xl shadow-indigo-100 sm:mb-6 sm:px-8 sm:py-2.5 lg:mb-8">
+            <div className="order-1 w-full lg:order-2 lg:w-5/12 lg:sticky lg:top-20">
+              {/* On mobile the preview folds away so the editor is reachable without scrolling. */}
+              <button
+                type="button"
+                onClick={() => setShowMobilePreview(open => !open)}
+                aria-expanded={showMobilePreview}
+                aria-controls="live-preview"
+                className="flex w-full items-center justify-between rounded-2xl border border-indigo-100 bg-indigo-50/70 px-4 py-3 text-sm font-bold text-indigo-700 transition hover:bg-indigo-50 lg:hidden"
+              >
+                <span className="flex items-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M12 18h.01" /></svg>
+                  {showMobilePreview ? 'Hide live preview' : 'Show live preview'}
+                </span>
+                <svg className={`transition-transform ${showMobilePreview ? 'rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+              <div
+                id="live-preview"
+                className={`${showMobilePreview ? 'mt-3 flex' : 'hidden'} flex-col items-center rounded-[2rem] border border-gray-100 bg-gradient-to-b from-indigo-50/70 to-white p-3 sm:p-5 lg:mt-0 lg:flex lg:border-0 lg:bg-transparent lg:p-0`}
+              >
+                <div className="mb-3 hidden rounded-full bg-indigo-600 px-5 py-1.5 text-[10px] font-black uppercase tracking-[0.3em] text-white shadow-lg shadow-indigo-100 lg:mb-5 lg:block">
                   Live View
                 </div>
                 <CardPreview data={cardData} />
-                <p className="mt-5 max-w-xs text-center text-xs font-semibold leading-relaxed text-gray-400 sm:mt-8">
+                <p className="mt-3 max-w-xs text-center text-xs font-semibold leading-relaxed text-gray-400 sm:mt-4">
                   The preview above shows exactly what Instagram visitors will see at <br />
                   <span className="break-all text-indigo-600">{baseHost}/card/{cardData.slug}</span>
                 </p>
@@ -863,7 +883,7 @@ const CardBuilder: React.FC = () => {
           </div>
         </section>
 
-        <section id="visiting-card" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+        <section id="visiting-card" className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
           <BusinessCardStudio
             data={cardData}
             cardUrl={`${typeof window !== 'undefined' ? window.location.origin : ''}/card/${publishedSlug ?? cardData.slug}`}

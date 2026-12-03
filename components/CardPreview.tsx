@@ -118,7 +118,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
       : '';
   const containerClass = isStandalone
     ? 'w-full min-h-screen bg-white'
-    : 'relative mx-auto w-full max-w-[290px] sm:max-w-[320px] aspect-[9/18.5] rounded-[2.5rem] border-4 border-gray-800 bg-gray-900 p-2.5 shadow-2xl sm:rounded-[3rem] sm:p-3';
+    : 'relative mx-auto w-full max-w-[250px] sm:max-w-[300px] aspect-[9/18.5] rounded-[2.5rem] border-4 border-gray-800 bg-gray-900 p-2.5 shadow-2xl sm:rounded-[3rem] sm:p-3';
   const initials = data.name
     .split(' ')
     .filter(Boolean)
@@ -285,13 +285,13 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
           <p className="text-center text-sm font-semibold text-indigo-600 sm:text-base">{data.title}</p>
           <p className="text-center text-sm text-gray-500">{data.company}</p>
 
-          <div className="mt-6 flex w-full flex-wrap justify-center gap-3 sm:mt-8">
+          <div className="mt-6 flex w-full justify-center gap-3 sm:mt-8">
             <button 
               onClick={() => {
                 track('save-contact');
                 downloadVcf(data);
               }}
-              className="flex min-w-[170px] flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg transition transform active:scale-95 hover:bg-indigo-700 sm:px-6"
+              className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg transition transform active:scale-95 hover:bg-indigo-700 sm:px-6"
             >
               <UserIcon size={18} />
               Save Contact

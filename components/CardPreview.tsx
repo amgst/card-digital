@@ -291,7 +291,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
                 track('save-contact');
                 downloadVcf(data);
               }}
-              className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg transition transform active:scale-95 hover:bg-indigo-700 sm:px-6"
+              className="flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-indigo-600 px-3 py-3 text-sm font-bold text-white shadow-lg transition transform active:scale-95 hover:bg-indigo-700 sm:px-5"
             >
               <UserIcon size={18} />
               Save Contact

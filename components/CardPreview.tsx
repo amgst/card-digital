@@ -14,6 +14,37 @@ interface CardPreviewProps {
 
 const toHref = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
 
+type IconProps = { size?: number; className?: string };
+const iconAttrs = (size: number) => ({
+  xmlns: 'http://www.w3.org/2000/svg', width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+  stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true,
+});
+const UserIcon = ({ size = 18 }: IconProps) => (
+  <svg {...iconAttrs(size)}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+);
+const ShareIcon = ({ size = 18 }: IconProps) => (
+  <svg {...iconAttrs(size)}><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></svg>
+);
+const PhoneIcon = ({ size = 18 }: IconProps) => (
+  <svg {...iconAttrs(size)}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg>
+);
+const MailIcon = ({ size = 18 }: IconProps) => (
+  <svg {...iconAttrs(size)}><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></svg>
+);
+const GlobeIcon = ({ size = 18 }: IconProps) => (
+  <svg {...iconAttrs(size)}><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
+);
+const ArrowIcon = ({ size = 16, className }: IconProps) => (
+  <svg {...iconAttrs(size)} strokeWidth={2.5} className={className}><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>
+);
+
+const compactIconClass =
+  'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 transition hover:bg-gray-50 active:scale-95';
+const standardRowClass =
+  'group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4';
+const standardRowIconClass =
+  'flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white text-indigo-600 transition group-hover:scale-110';
+
 const SocialIcon: React.FC<{ platform: string }> = ({ platform }) => {
   const key = platform.toLowerCase();
 
@@ -79,6 +110,8 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
   const track = (linkId: string) => onLinkClick?.(linkId);
   const customLinks = (data.customLinks ?? []).filter(link => link.title.trim() && link.url.trim());
   const socialLinks = (data.socialLinks ?? []).filter(link => link.url.trim());
+  const compact = data.layout === 'compact';
+  const gradient = `linear-gradient(135deg, ${data.themeColor} 0%, ${data.secondaryColor} 100%)`;
   const cardUrl =
     typeof window !== 'undefined' && data.slug
       ? `${window.location.origin}/card/${data.slug}`
@@ -138,14 +171,107 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
 
       <div className={`relative flex h-full w-full flex-col bg-white ${!isStandalone ? 'no-scrollbar overflow-hidden overflow-y-auto rounded-[2rem] sm:rounded-[2.2rem]' : ''}`}>
         <div
-          className="relative h-32 w-full flex-shrink-0 sm:h-40"
-          style={{
-            background: `linear-gradient(135deg, ${data.themeColor} 0%, ${data.secondaryColor} 100%)`,
-          }}
+          className={`relative w-full flex-shrink-0 ${compact ? 'h-16 sm:h-20' : 'h-32 sm:h-40'}`}
+          style={{ background: gradient }}
         >
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.28),transparent_32%),radial-gradient(circle_at_bottom_left,rgba(255,255,255,0.18),transparent_30%)]" />
         </div>
 
+        {compact ? (
+          <div className="flex flex-grow flex-col px-4 pb-6 pt-3">
+            {/* Photo beside name keeps the identity block to one short row. */}
+            <div className="-mt-9 flex items-end gap-3">
+              <div
+                className="flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white text-lg font-black text-white shadow-lg"
+                style={{ backgroundColor: data.secondaryColor }}
+                aria-label={data.name}
+              >
+                {initials}
+              </div>
+              <div className="min-w-0 pb-0.5">
+                <h2 className="truncate text-lg font-bold leading-tight text-gray-900 font-outfit">{data.name}</h2>
+                <p className="truncate text-xs font-semibold text-gray-500">
+                  {[data.title, data.company].filter(Boolean).join(' · ')}
+                </p>
+              </div>
+            </div>
+
+            {data.bio && (
+              <p className="mt-3 text-[13px] leading-snug text-gray-600">{data.bio}</p>
+            )}
+
+            {/* Save + contact + share as one row of icon buttons. */}
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={() => {
+                  track('save-contact');
+                  downloadVcf(data);
+                }}
+                className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold text-white shadow-sm transition active:scale-95"
+                style={{ backgroundColor: data.themeColor }}
+              >
+                <UserIcon size={15} />
+                Save Contact
+              </button>
+              {data.phone && (
+                <a href={`tel:${data.phone}`} onClick={() => track('phone')} aria-label={`Call ${data.phone}`} title={data.phone} className={compactIconClass}>
+                  <PhoneIcon size={17} />
+                </a>
+              )}
+              {data.email && (
+                <a href={`mailto:${data.email}`} onClick={() => track('email')} aria-label={`Email ${data.email}`} title={data.email} className={compactIconClass}>
+                  <MailIcon size={17} />
+                </a>
+              )}
+              {data.website && (
+                <a href={toHref(data.website)} target="_blank" rel="noopener noreferrer" onClick={() => track('website')} aria-label="Website" title={data.website} className={compactIconClass}>
+                  <GlobeIcon size={17} />
+                </a>
+              )}
+              <button type="button" onClick={handleShare} aria-label="Share card" className={compactIconClass}>
+                <ShareIcon size={17} />
+              </button>
+            </div>
+
+            {customLinks.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {customLinks.map(link => (
+                  <a
+                    key={link.id}
+                    href={toHref(link.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => track(link.id)}
+                    className="group relative flex w-full items-center justify-center rounded-xl px-10 py-3 text-center text-[13px] font-bold text-white shadow-sm transition active:scale-[0.98]"
+                    style={{ background: gradient }}
+                  >
+                    <span className="line-clamp-1">{link.title}</span>
+                    <ArrowIcon className="absolute right-3 opacity-70" />
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {socialLinks.length > 0 && (
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {socialLinks.map(link => (
+                  <a
+                    key={link.id}
+                    href={toHref(link.url)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => track(link.id)}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-100 bg-gray-50 text-gray-600 transition hover:bg-indigo-600 hover:text-white"
+                    title={link.platform}
+                    aria-label={link.platform}
+                  >
+                    <SocialIcon platform={link.platform} />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
         <div className="relative -mt-10 flex flex-grow flex-col items-center px-4 pb-10 sm:-mt-12 sm:px-6 sm:pb-12">
           <div
             className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-white text-2xl font-black text-white shadow-xl sm:h-28 sm:w-28 sm:text-3xl"
@@ -167,7 +293,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
               }}
               className="flex min-w-[170px] flex-1 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg transition transform active:scale-95 hover:bg-indigo-700 sm:px-6"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <UserIcon size={18} />
               Save Contact
             </button>
             <button
@@ -176,7 +302,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
               aria-label="Share card"
               className="rounded-2xl border border-gray-200 p-3 text-gray-600 transition hover:bg-gray-50"
             >
-               <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <ShareIcon size={22} />
             </button>
           </div>
 
@@ -195,10 +321,10 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
                     rel="noopener noreferrer"
                     onClick={() => track(link.id)}
                     className="group relative flex w-full items-center justify-center rounded-2xl px-12 py-4 text-center text-sm font-bold text-white shadow-md transition active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-lg"
-                    style={{ background: `linear-gradient(135deg, ${data.themeColor} 0%, ${data.secondaryColor} 100%)` }}
+                    style={{ background: gradient }}
                   >
                     <span className="line-clamp-2">{link.title}</span>
-                    <svg className="absolute right-4 opacity-70 transition group-hover:translate-x-0.5" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>
+                    <ArrowIcon className="absolute right-4 opacity-70 transition group-hover:translate-x-0.5" />
                   </a>
                 ))}
               </div>
@@ -206,10 +332,8 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
 
             <div className="space-y-3">
               {data.phone && (
-                <a href={`tel:${data.phone}`} onClick={() => track('phone')} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white text-indigo-600 transition group-hover:scale-110">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                  </div>
+                <a href={`tel:${data.phone}`} onClick={() => track('phone')} className={standardRowClass}>
+                  <div className={standardRowIconClass}><PhoneIcon size={18} /></div>
                   <div>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Call Me</p>
                       <p className="text-sm font-semibold text-gray-800">{data.phone}</p>
@@ -218,10 +342,8 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
               )}
 
               {data.email && (
-                <a href={`mailto:${data.email}`} onClick={() => track('email')} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white text-indigo-600 transition group-hover:scale-110">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
-                  </div>
+                <a href={`mailto:${data.email}`} onClick={() => track('email')} className={standardRowClass}>
+                  <div className={standardRowIconClass}><MailIcon size={18} /></div>
                   <div>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Email Me</p>
                       <p className="text-sm font-semibold text-gray-800">{data.email}</p>
@@ -230,10 +352,8 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
               )}
 
               {data.website && (
-                <a href={toHref(data.website)} target="_blank" rel="noopener noreferrer" onClick={() => track('website')} className="group flex items-center gap-3 rounded-2xl border border-transparent bg-gray-50 p-4 transition hover:border-indigo-100 hover:bg-gray-100 sm:gap-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white text-indigo-600 transition group-hover:scale-110">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                  </div>
+                <a href={toHref(data.website)} target="_blank" rel="noopener noreferrer" onClick={() => track('website')} className={standardRowClass}>
+                  <div className={standardRowIconClass}><GlobeIcon size={18} /></div>
                   <div>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Portfolio</p>
                       <p className="max-w-[150px] truncate text-sm font-semibold text-gray-800 sm:max-w-[160px]">{data.website}</p>
@@ -264,8 +384,9 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
             </div>
           </div>
         </div>
+        )}
 
-        <div className="mt-auto flex flex-col items-center justify-center gap-2 bg-gray-50/50 py-6 text-center sm:py-8">
+        <div className={`mt-auto flex flex-col items-center justify-center gap-2 bg-gray-50/50 text-center ${compact ? 'py-4' : 'py-6 sm:py-8'}`}>
            <div className="flex items-center gap-1.5 opacity-60">
             <span className="text-[10px] text-gray-400 font-medium tracking-widest uppercase">Powered by</span>
             <span className="text-[10px] font-bold text-indigo-600">TheCard</span>

@@ -17,6 +17,10 @@ export interface CardStats {
   linkClicks: Record<string, number>;
 }
 
+export type CardLayout = 'standard' | 'compact';
+
+export type BusinessCardStyle = 'classic' | 'bold' | 'minimal';
+
 export interface CardData {
   name: string;
   title: string;
@@ -32,6 +36,8 @@ export interface CardData {
   bannerImage: string;
   socialLinks: SocialLink[];
   customLinks: CustomLink[];
+  layout?: CardLayout;
+  businessCardStyle?: BusinessCardStyle;
   slug: string; // The custom URL identifier
 }
 

@@ -23,6 +23,8 @@ export const DEFAULT_CARD_DATA: CardData = {
     { id: 'c1', title: 'Shop my latest collection', url: 'https://example.com/shop' },
     { id: 'c2', title: 'Book a free 15-min call', url: 'https://calendly.com' }
   ],
+  layout: 'standard',
+  businessCardStyle: 'classic',
   slug: "jane-doe"
 };
 

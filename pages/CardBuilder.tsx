@@ -11,6 +11,7 @@ import { generateBio } from '../services/geminiService';
 import { db } from '../services/firebase';
 import { fetchStats } from '../services/stats';
 import { useToast } from '../components/Toast';
+import { BusinessCardStudio } from '../components/BusinessCardStudio';
 
 type SlugStatus = 'idle' | 'checking' | 'available' | 'yours' | 'taken' | 'invalid';
 
@@ -737,6 +738,60 @@ const CardBuilder: React.FC = () => {
                   {activeTab === 'design' && (
                     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300 sm:space-y-10">
                       <div>
+                        <label className="mb-4 block text-[10px] font-black uppercase tracking-widest text-gray-400">Layout</label>
+                        <div className="grid grid-cols-2 gap-4" role="radiogroup" aria-label="Card layout">
+                          {([
+                            { id: 'standard', name: 'Standard', hint: 'Big photo, spacious' },
+                            { id: 'compact', name: 'Compact', hint: 'More fits on one screen' },
+                          ] as const).map(option => {
+                            const selected = (cardData.layout ?? 'standard') === option.id;
+                            return (
+                              <button
+                                key={option.id}
+                                role="radio"
+                                aria-checked={selected}
+                                onClick={() => updateField('layout', option.id)}
+                                className={`flex items-center gap-4 rounded-[1.5rem] border-2 p-4 text-left transition ${selected ? 'border-indigo-600 bg-indigo-50' : 'border-gray-100 bg-white hover:border-indigo-100'}`}
+                              >
+                                {/* Mini wireframe of the layout */}
+                                <div className="flex h-16 w-10 flex-shrink-0 flex-col overflow-hidden rounded-md border border-gray-200 bg-white">
+                                  {option.id === 'standard' ? (
+                                    <>
+                                      <div className="h-4 bg-indigo-400" />
+                                      <div className="mx-auto -mt-1.5 h-3 w-3 rounded-full border border-white bg-gray-700" />
+                                      <div className="mx-auto mt-1 h-0.5 w-5 rounded bg-gray-300" />
+                                      <div className="mx-1 mt-1.5 h-1.5 rounded-sm bg-indigo-300" />
+                                      <div className="mx-1 mt-1 h-1.5 rounded-sm bg-gray-200" />
+                                    </>
+                                  ) : (
+                                    <>
+                                      <div className="h-2 bg-indigo-400" />
+                                      <div className="mx-1 -mt-1 flex items-end gap-0.5">
+                                        <div className="h-2.5 w-2.5 rounded-sm border border-white bg-gray-700" />
+                                        <div className="mb-0.5 h-0.5 w-4 rounded bg-gray-300" />
+                                      </div>
+                                      <div className="mx-1 mt-1 flex gap-0.5">
+                                        <div className="h-1.5 flex-1 rounded-sm bg-indigo-400" />
+                                        <div className="h-1.5 w-1.5 rounded-sm bg-gray-200" />
+                                        <div className="h-1.5 w-1.5 rounded-sm bg-gray-200" />
+                                      </div>
+                                      {[0, 1, 2, 3].map(i => (
+                                        <div key={i} className="mx-1 mt-0.5 h-1.5 rounded-sm bg-indigo-300" />
+                                      ))}
+                                    </>
+                                  )}
+                                </div>
+                                <div>
+                                  <p className="text-sm font-bold text-gray-800">{option.name}</p>
+                                  <p className="text-xs text-gray-500">{option.hint}</p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
                         <label className="mb-6 block text-[10px] font-black uppercase tracking-widest text-gray-400">Choose Color Palette</label>
                         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6">
                           {THEMES.map(theme => (
@@ -806,6 +861,18 @@ const CardBuilder: React.FC = () => {
               </div>
             </div>
           </div>
+        </section>
+
+        <section id="visiting-card" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+          <BusinessCardStudio
+            data={cardData}
+            cardUrl={`${typeof window !== 'undefined' ? window.location.origin : ''}/card/${publishedSlug ?? cardData.slug}`}
+            isPublished={!!publishedSlug}
+            onStyleChange={style => updateField('businessCardStyle', style)}
+          />
+          <p className="mt-3 px-2 text-center text-xs text-gray-400">
+            Your design choice is saved when you publish.
+          </p>
         </section>
       </main>
 

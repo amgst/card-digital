@@ -32,10 +32,11 @@ const Login: React.FC = () => {
     try {
       if (mode === 'signup') {
         await createUserWithEmailAndPassword(auth, email, password);
-      } else {
-        await signInWithEmailAndPassword(auth, email, password);
+        navigate('/welcome');
+        return;
       }
 
+      await signInWithEmailAndPassword(auth, email, password);
       navigate('/');
     } catch (submitError) {
       const nextError = submitError instanceof Error ? submitError.message : 'Authentication failed.';

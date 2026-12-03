@@ -67,6 +67,17 @@ service cloud.firestore {
       allow delete: if isCardOwner();
     }
 
+    // Private profile per user (the app's own user list). Only the user can see or edit it.
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(
+             ['email', 'displayName', 'signInMethod', 'createdAt', 'lastLoginAt', 'plan', 'cardSlug', 'onboardedAt'])
+        // Users can't upgrade themselves: plan must stay what it was (or 'free' on create).
+        && request.resource.data.get('plan', 'free') == (resource == null ? 'free' : resource.data.get('plan', 'free'));
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

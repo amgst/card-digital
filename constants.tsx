@@ -1,31 +1,25 @@
 
 import { CardData, Theme } from './types';
 
+/** A blank card: every new card starts empty (no demo data). */
 export const DEFAULT_CARD_DATA: CardData = {
-  name: "Jane Doe",
-  title: "Senior Brand Architect",
-  company: "Creative Pulse Studios",
-  bio: "Passionate about building digital experiences that resonate. Helping brands bridge the gap between imagination and reality through strategic design.",
-  phone: "+1 (555) 000-1234",
-  email: "jane@creativepulse.com",
-  website: "www.creativepulse.com",
-  location: "San Francisco, CA",
-  themeColor: "#4F46E5",
-  secondaryColor: "#111827",
-  profileImage: "",
-  bannerImage: "",
-  socialLinks: [
-    { id: '1', platform: 'LinkedIn', url: 'https://linkedin.com' },
-    { id: '2', platform: 'Twitter', url: 'https://twitter.com' },
-    { id: '3', platform: 'Instagram', url: 'https://instagram.com' }
-  ],
-  customLinks: [
-    { id: 'c1', title: 'Shop my latest collection', url: 'https://example.com/shop' },
-    { id: 'c2', title: 'Book a free 15-min call', url: 'https://calendly.com' }
-  ],
+  name: '',
+  title: '',
+  company: '',
+  bio: '',
+  phone: '',
+  email: '',
+  website: '',
+  location: '',
+  themeColor: '#4F46E5',
+  secondaryColor: '#111827',
+  profileImage: '',
+  bannerImage: '',
+  socialLinks: [],
+  customLinks: [],
   layout: 'standard',
   businessCardStyle: 'classic',
-  slug: "jane-doe"
+  slug: '',
 };
 
 /** Fill in fields that older saved cards may be missing. */

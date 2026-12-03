@@ -1,31 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { Navbar, Footer } from '../components/Layout';
 import { CardPreview } from '../components/CardPreview';
 import { ShareModal } from '../components/ShareModal';
 import { useAuth } from '../contexts/AuthContext';
 import { CardData, CardStats, CustomLink, SocialLink } from '../types';
-import { DEFAULT_CARD_DATA, normalizeCard, RESERVED_SLUGS, SOCIAL_PLATFORMS, THEMES } from '../constants';
+import { DEFAULT_CARD_DATA, normalizeCard, SOCIAL_PLATFORMS, THEMES } from '../constants';
+import { sanitizeSlug, SLUG_HINTS, useSlugStatus } from '../hooks/useSlugStatus';
 import { generateBio } from '../services/geminiService';
 import { db } from '../services/firebase';
 import { fetchStats } from '../services/stats';
 import { useToast } from '../components/Toast';
 import { BusinessCardStudio } from '../components/BusinessCardStudio';
 
-type SlugStatus = 'idle' | 'checking' | 'available' | 'yours' | 'taken' | 'invalid';
-
 const MAX_CUSTOM_LINKS = 20;
 const newId = () => Math.random().toString(36).slice(2, 11);
 
-const SLUG_HINTS: Record<SlugStatus, { text: string; className: string }> = {
-  idle: { text: 'Choose the link you want to place in your Instagram bio.', className: 'text-gray-400' },
-  checking: { text: 'Checking availability…', className: 'text-gray-400' },
-  available: { text: '✓ This link is available', className: 'text-green-600' },
-  yours: { text: '✓ This is your link', className: 'text-green-600' },
-  taken: { text: '✕ This link is already taken — try another', className: 'text-red-500' },
-  invalid: { text: 'Use at least 3 letters or numbers (no leading/trailing dash, not a reserved word).', className: 'text-amber-600' },
-};
 
 const CardBuilder: React.FC = () => {
   const hasGeminiKey = !!process.env.GEMINI_API_KEY;
@@ -42,14 +33,14 @@ const CardBuilder: React.FC = () => {
   const [isLoadingOwnedCard, setIsLoadingOwnedCard] = useState(false);
   const [hasLoadedOwnedCard, setHasLoadedOwnedCard] = useState(false);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
-  const [slugStatus, setSlugStatus] = useState<SlugStatus>('idle');
   const [stats, setStats] = useState<CardStats | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(false);
   const toast = useToast();
+  const slugStatus = useSlugStatus(cardData.slug, user, publishedSlug);
 
   const updateField = (field: keyof CardData, value: any) => {
     if (field === 'slug') {
-      value = value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-');
+      value = sanitizeSlug(value);
     }
     setCardData(prev => ({ ...prev, [field]: value }));
   };
@@ -88,10 +79,20 @@ const CardBuilder: React.FC = () => {
           setCardData(normalizeCard({ ...(nextCard as Partial<CardData>), slug: latest.id }));
           setPublishedSlug(latest.id);
         } else {
+          let skipped = false;
+          try {
+            skipped = localStorage.getItem(`onboarding-skipped:${user.uid}`) === '1';
+          } catch {
+            // ignore
+          }
+          if (!skipped) {
+            navigate('/welcome', { replace: true });
+            return;
+          }
           setPublishedSlug(null);
           setCardData({
             ...DEFAULT_CARD_DATA,
-            email: user.email ?? DEFAULT_CARD_DATA.email,
+            email: user.email ?? '',
             slug: (user.email?.split('@')[0] ?? '').toLowerCase().replace(/[^a-z0-9-]/g, '-'),
           });
         }
@@ -129,47 +130,6 @@ const CardBuilder: React.FC = () => {
     }
   }, [user, publishedSlug]);
 
-  // Live check whether the chosen link is free.
-  useEffect(() => {
-    const slug = cardData.slug;
-    if (!slug) {
-      setSlugStatus('idle');
-      return;
-    }
-    if (slug.length < 3 || /^-|-$/.test(slug) || RESERVED_SLUGS.includes(slug)) {
-      setSlugStatus('invalid');
-      return;
-    }
-    if (slug === publishedSlug) {
-      setSlugStatus('yours');
-      return;
-    }
-
-    setSlugStatus('checking');
-    let active = true;
-    const timer = window.setTimeout(async () => {
-      try {
-        const snap = await getDoc(doc(db, 'cards', slug));
-        if (!active) return;
-        if (!snap.exists()) {
-          setSlugStatus('available');
-          return;
-        }
-        const owner = snap.data();
-        const isMine =
-          !!user &&
-          (owner.ownerUid === user.uid || (!owner.ownerUid && !!user.email && owner.ownerEmail === user.email));
-        setSlugStatus(isMine ? 'yours' : 'taken');
-      } catch {
-        if (active) setSlugStatus('idle');
-      }
-    }, 400);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [cardData.slug, publishedSlug, user]);
 
   const handleAiBio = async () => {
     if (!hasGeminiKey) {
@@ -284,7 +244,6 @@ const CardBuilder: React.FC = () => {
       }
 
       setPublishedSlug(slug);
-      setSlugStatus('yours');
       void loadStats(slug);
       setShowShareModal(true);
     } catch (error) {
@@ -342,7 +301,7 @@ const CardBuilder: React.FC = () => {
           >
             Back to Editor
           </button>
-          <CardPreview data={cardData} isStandalone={true} />
+          <CardPreview data={{ ...cardData, name: cardData.name || 'Your Name' }} isStandalone={true} />
         </div>
       </div>
     );
@@ -873,7 +832,7 @@ const CardBuilder: React.FC = () => {
                 <div className="mb-3 hidden rounded-full bg-indigo-600 px-5 py-1.5 text-[10px] font-black uppercase tracking-[0.3em] text-white shadow-lg shadow-indigo-100 lg:mb-5 lg:block">
                   Live View
                 </div>
-                <CardPreview data={cardData} />
+                <CardPreview data={{ ...cardData, name: cardData.name || 'Your Name' }} />
                 <p className="mt-3 max-w-xs text-center text-xs font-semibold leading-relaxed text-gray-400 sm:mt-4">
                   The preview above shows exactly what Instagram visitors will see at <br />
                   <span className="break-all text-indigo-600">{baseHost}/card/{cardData.slug}</span>

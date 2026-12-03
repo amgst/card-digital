@@ -45,7 +45,7 @@ const standardRowClass =
 const standardRowIconClass =
   'flex h-10 w-10 items-center justify-center rounded-full border border-gray-100 bg-white text-indigo-600 transition group-hover:scale-110';
 
-const SocialIcon: React.FC<{ platform: string }> = ({ platform }) => {
+export const SocialIcon: React.FC<{ platform: string }> = ({ platform }) => {
   const key = platform.toLowerCase();
 
   switch (key) {
@@ -282,7 +282,7 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
           </div>
           
           <h2 className="mt-4 text-center text-xl font-bold text-gray-900 font-outfit sm:text-2xl">{data.name}</h2>
-          <p className="text-center text-sm font-semibold text-indigo-600 sm:text-base">{data.title}</p>
+          <p className="text-center text-sm font-semibold sm:text-base" style={{ color: data.themeColor }}>{data.title}</p>
           <p className="text-center text-sm text-gray-500">{data.company}</p>
 
           <div className="mt-6 flex w-full justify-center gap-3 sm:mt-8">
@@ -291,7 +291,8 @@ export const CardPreview: React.FC<CardPreviewProps> = ({ data, isStandalone = f
                 track('save-contact');
                 downloadVcf(data);
               }}
-              className="flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-indigo-600 px-3 py-3 text-sm font-bold text-white shadow-lg transition transform active:scale-95 hover:bg-indigo-700 sm:px-5"
+              className="flex min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-3 py-3 text-sm font-bold text-white shadow-lg transition transform active:scale-95 hover:brightness-110 sm:px-5"
+              style={{ backgroundColor: data.themeColor }}
             >
               <UserIcon size={18} />
               Save Contact
